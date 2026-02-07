@@ -70,7 +70,7 @@ export function Sidebar() {
       {!isMobileOpen && (
         <button
           onClick={() => setIsMobileOpen(true)}
-          className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-gray-800 rounded-lg text-gray-300 hover:text-white transition-colors border border-gray-700 shadow-lg"
+          className="lg:hidden fixed top-4 left-4 z-50 p-2.5 bg-gray-800 rounded-lg text-gray-300 hover:text-white transition-colors border border-gray-700 shadow-lg mt-[env(safe-area-inset-top)]"
           aria-label="Abrir menú"
         >
           <Menu className="w-6 h-6" />
@@ -91,6 +91,7 @@ export function Sidebar() {
           fixed top-0 left-0 z-50 h-screen
           bg-gray-900 border-r border-gray-800
           transition-transform duration-300 ease-in-out
+          pt-[env(safe-area-inset-top)]
           ${isCollapsed ? 'w-20' : 'w-64'}
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}

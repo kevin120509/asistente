@@ -17,10 +17,10 @@ export function Header({ title, subtitle }: HeaderProps) {
     : 'US';
 
   return (
-    <header className="sticky top-0 z-30 bg-gray-950/80 backdrop-blur-xl border-b border-gray-800">
+    <header className="sticky top-0 z-30 bg-gray-950/80 backdrop-blur-xl border-b border-gray-800 pt-[env(safe-area-inset-top)]">
       <div className="flex items-center justify-between h-16 px-6">
         {/* Title */}
-        <div className="pl-10 lg:pl-0">
+        <div className="pl-14 lg:pl-0">
           <h1 className="text-xl font-semibold text-gray-100">{title}</h1>
           {subtitle && (
             <p className="text-sm text-gray-400 mt-0.5">{subtitle}</p>
