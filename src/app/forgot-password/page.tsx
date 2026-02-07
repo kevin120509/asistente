@@ -1,15 +1,25 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { getSupabaseClient } from '@/lib/supabase/client';
-import { Button, Card, Input } from '@/components/ui';
-import { Mail, ArrowRight, Loader2, CheckCircle, AlertCircle, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { Button, Card, Input } from "@/components/ui";
+import {
+  Mail,
+  ArrowRight,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+  ArrowLeft,
+} from "lucide-react";
+import Link from "next/link";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const supabase = getSupabaseClient();
 
@@ -20,7 +30,7 @@ export default function ForgotPasswordPage() {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/update-password`,
       });
 
       if (error) {
@@ -28,13 +38,13 @@ export default function ForgotPasswordPage() {
       }
 
       setMessage({
-        type: 'success',
-        text: 'Si existe una cuenta con este correo, recibirás un enlace para restablecer tu contraseña.',
+        type: "success",
+        text: "Si existe una cuenta con este correo, recibirás un enlace para restablecer tu contraseña.",
       });
     } catch (err: any) {
       setMessage({
-        type: 'error',
-        text: err.message || 'Ocurrió un error al intentar enviar el correo.',
+        type: "error",
+        text: err.message || "Ocurrió un error al intentar enviar el correo.",
       });
     } finally {
       setLoading(false);
@@ -55,12 +65,14 @@ export default function ForgotPasswordPage() {
 
         <Card className="backdrop-blur-sm">
           {message && (
-            <div className={`mb-6 p-4 rounded-xl text-sm flex items-start gap-3 ${
-              message.type === 'success' 
-                ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' 
-                : 'bg-red-500/10 border border-red-500/20 text-red-400'
-            }`}>
-              {message.type === 'success' ? (
+            <div
+              className={`mb-6 p-4 rounded-xl text-sm flex items-start gap-3 ${
+                message.type === "success"
+                  ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+                  : "bg-red-500/10 border border-red-500/20 text-red-400"
+              }`}
+            >
+              {message.type === "success" ? (
                 <CheckCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
               ) : (
                 <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -100,8 +112,8 @@ export default function ForgotPasswordPage() {
           </form>
 
           <div className="mt-6 text-center">
-            <Link 
-              href="/login" 
+            <Link
+              href="/login"
               className="inline-flex items-center text-sm text-gray-400 hover:text-white transition-colors"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />

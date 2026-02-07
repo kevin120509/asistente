@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { Button, Card, Input } from '@/components/ui';
@@ -14,6 +14,19 @@ export default function ResetPasswordPage() {
   const router = useRouter();
 
   const supabase = getSupabaseClient();
+
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setMessage({ 
+          type: 'error', 
+          text: 'No se detectó una sesión activa. El enlace puede haber expirado. Por favor solicita uno nuevo.' 
+        });
+      }
+    };
+    checkSession();
+  }, [supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +45,11 @@ export default function ResetPasswordPage() {
     setMessage(null);
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Sesión no válida. Solicita un nuevo enlace.');
+      }
+
       const { error } = await supabase.auth.updateUser({
         password: password,
       });
