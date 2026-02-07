@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Store, Mail, Lock, ArrowRight, Loader2, CheckCircle, AlertCircle, Building2 } from 'lucide-react';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { Button, Card } from '@/components/ui';
@@ -264,6 +265,16 @@ export default function LoginPage() {
                   className="w-full pl-12 pr-4 py-3.5 bg-gray-800 border border-gray-700 rounded-xl text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all"
                 />
               </div>
+              {mode === 'login' && (
+                <div className="flex justify-end mt-2">
+                  <Link 
+                    href="/forgot-password"
+                    className="text-sm text-emerald-500 hover:text-emerald-400 transition-colors"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </Link>
+                </div>
+              )}
             </div>
 
             {/* Submit button */}
