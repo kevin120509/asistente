@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Card, Input, Modal, Select } from '@/components/ui';
 import { useBusiness } from '@/providers/BusinessProvider';
+import { useAuth } from '@/providers/AuthProvider';
 import { useProducts, useTransactions, useFinalizeTransaction, useAddPayment, useCreateExpense, useCategories } from '@/lib/queries';
 import { useBackup } from '@/lib/queries/useBackup';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
@@ -38,6 +39,7 @@ function getLocalDateString() {
 }
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const { business, loading: businessLoading } = useBusiness();
   const productsQuery = useProducts();
   const transactionsQuery = useTransactions();
@@ -289,6 +291,8 @@ export default function DashboardPage() {
           <h1 className="text-2xl lg:text-3xl font-semibold text-gray-100">Renta de Lavadoras</h1>
           <p className="text-sm text-gray-400 mt-1">
             {business?.name || 'Administración'}
+             {user?.email && <span className="text-gray-600 mx-2">•</span>}
+             {user?.email}
           </p>
         </div>
 

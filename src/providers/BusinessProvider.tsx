@@ -12,9 +12,6 @@ import { getSupabaseClient } from '@/lib/supabase/client';
 import { useAuth } from './AuthProvider';
 import type { Business } from '@/types';
 
-// Default business ID for development - matches the seed data
-const DEFAULT_BUSINESS_ID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-
 interface BusinessContextType {
   business: Business | null;
   businessId: string | null;
@@ -47,7 +44,7 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
 
       const supabase = getSupabaseClient();
 
-      // Try 1: Get business through user_businesses junction table
+      // Intento 1: Obtener negocio a través de la tabla user_businesses
       try {
         const { data: membership } = await supabase
           .from('user_businesses')
@@ -57,45 +54,17 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
           .single();
 
         if (membership?.businesses) {
-          console.log('Found business via user_businesses');
+          console.log('Negocio encontrado vía asociación.');
           return membership.businesses as Business;
         }
       } catch (e) {
-        console.log('user_businesses query failed, trying fallback');
+        // Si no hay asociación, continuamos para crear uno
+        console.log('No se encontró asociación existente.');
       }
 
-      // Try 2: Get any available business directly
-      try {
-        const { data: availableBusiness } = await supabase
-          .from('businesses')
-          .select('*')
-          .limit(1)
-          .single();
-
-        if (availableBusiness) {
-          console.log('Found business directly:', availableBusiness.name);
-          
-          // Try to create association (may fail due to RLS, that's ok)
-          await supabase
-            .from('user_businesses')
-            .insert({
-              user_id: user.id,
-              business_id: availableBusiness.id,
-              role: 'owner',
-            })
-            .select()
-            .single();
-
-          return availableBusiness as Business;
-        }
-      } catch (e) {
-        console.log('Direct business query failed');
-      }
-
-      // Try 3: Create a new business for the user
-      // Instead of using a hardcoded ID that might not exist or have permissions,
-      // we create a fresh business for this user.
-      console.log('Creating new business for user');
+      // Si llegamos aquí, el usuario no tiene negocio asociado.
+      // Creamos uno nuevo específicamente para este usuario.
+      console.log('Creando nuevo negocio para el usuario...');
       
       const { data: newBusiness, error: createError } = await supabase
         .from('businesses')
@@ -108,20 +77,13 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (createError || !newBusiness) {
-        console.error('Failed to create new business:', createError);
-        // ONLY if creation fails, we use the fallback to prevent crashes,
-        // but this state is likely broken for writes.
-        return {
-          id: DEFAULT_BUSINESS_ID,
-          name: 'Mi Tienda (Modo Seguro)',
-          industry_type: 'Retail',
-          currency: 'COP',
-          created_at: new Date().toISOString(),
-        };
+        console.error('Error crítico al crear negocio:', createError);
+        // NO devolvemos un negocio por defecto. Lanzamos error para que la UI lo maneje.
+        throw new Error('No se pudo inicializar el espacio de trabajo. Por favor contacte soporte.');
       }
 
-      // Link the new business to the user
-      await supabase
+      // Asociar el nuevo negocio al usuario
+      const { error: linkError } = await supabase
         .from('user_businesses')
         .insert({
           user_id: user.id,
@@ -129,7 +91,12 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
           role: 'owner',
         });
 
-      // Seed default categories
+      if (linkError) {
+         console.error('Error al vincular el usuario con el negocio:', linkError);
+         throw linkError;
+      }
+
+      // Crear categorías por defecto para el nuevo negocio
       const defaultCategories = [
         { name: 'Servicios', type: 'expense', icon: 'Lightbulb' },
         { name: 'Arriendo', type: 'expense', icon: 'Home' },
@@ -150,38 +117,16 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       return newBusiness as Business;
     },
     enabled: !!user && hasMounted,
+    retry: false // No reintentar infinitamente si falla la creación
   });
 
-  // Calculate loading state accurately
-  // If we have a user but haven't mounted yet, we are loading (waiting to enable query)
-  // If we have a user and mounted, use query isLoading
-  // If auth is loading, we are loading
   const isQueryEnabled = !!user && hasMounted;
   const loading = authLoading || (isQueryEnabled && isLoading) || (!!user && !hasMounted);
   
-  // Debug logging
-  useEffect(() => {
-    console.log('BusinessProvider State:', {
-      authLoading,
-      hasMounted,
-      user: !!user,
-      isQueryEnabled,
-      queryIsLoading: isLoading,
-      calculatedLoading: loading,
-      businessId: business?.id,
-      defaultBusinessId: DEFAULT_BUSINESS_ID
-    });
-  }, [authLoading, hasMounted, user, isQueryEnabled, isLoading, loading, business]);
-
-  // Use the default business ID as fallback if business is null but user is logged in
-  const effectiveBusinessId = business?.id || (user ? DEFAULT_BUSINESS_ID : null);
-  const effectiveBusiness = business || (user ? {
-    id: DEFAULT_BUSINESS_ID,
-    name: 'Mi Tienda',
-    industry_type: 'Retail',
-    currency: 'COP',
-    created_at: new Date().toISOString(),
-  } : null);
+  // Seguridad Estricta: Si no hay negocio cargado, los IDs son nulos.
+  // Nunca usar fallbacks o IDs quemados en código.
+  const effectiveBusinessId = business?.id || null;
+  const effectiveBusiness = business || null;
 
   return (
     <BusinessContext.Provider

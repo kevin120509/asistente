@@ -29,10 +29,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Get initial session
     const initSession = async () => {
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
-      setLoading(false);
+      try {
+        const { data: { session: currentSession }, error } = await supabase.auth.getSession();
+        
+        if (error) {
+          console.error('Error fetching session:', error);
+          if (error.message.includes('Refresh Token Not Found')) {
+             await supabase.auth.signOut();
+             setSession(null);
+             setUser(null);
+          }
+          setLoading(false);
+          return;
+        }
+
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+      } catch (err) {
+        console.error('Unexpected error during session init:', err);
+        setSession(null);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
     };
     
     initSession();

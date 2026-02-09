@@ -33,7 +33,7 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { business } = useBusiness();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -136,6 +136,11 @@ export function Sidebar() {
               <p className="text-sm font-medium text-gray-200 truncate mt-0.5">
                 {business.name}
               </p>
+              {user?.email && (
+                <p className="text-xs text-gray-500 truncate mt-0.5" title={user.email}>
+                  {user.email}
+                </p>
+              )}
             </div>
           )}
 
