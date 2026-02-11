@@ -148,6 +148,19 @@ export default function DashboardPage() {
     let cashIn = 0;
     let digitalIn = 0;
 
+    // Breakdown by payment method for TODAY
+    const dailyBreakdown = dayTransactions
+        .filter(t => t.type === 'sale')
+        .reduce((acc, t) => {
+            if (!t.payments) return acc;
+            t.payments.forEach((p: any) => {
+                if (p.method === 'Efectivo') acc.cash += (p.amount || 0);
+                else if (p.method === 'Tarjeta') acc.card += (p.amount || 0);
+                else if (p.method === 'Transferencia') acc.transfer += (p.amount || 0);
+            });
+            return acc;
+        }, { cash: 0, card: 0, transfer: 0 });
+
     transactions.forEach(t => {
        if (t.type === 'sale') {
           // Check payments
@@ -209,6 +222,7 @@ export default function DashboardPage() {
       incomeDetails: { cash: cashIn, digital: digitalIn },
       totalExpenses,
       activeRentals,
+      dailyBreakdown,
     };
   }, [transactions, selectedDate]);
 
@@ -273,7 +287,7 @@ export default function DashboardPage() {
       await createExpense.mutateAsync({
         amount: expenseForm.amount,
         description: expenseForm.description,
-        categoryId: undefined,
+        categoryId: null,
         paymentMethod: expenseForm.paymentMethod as any,
       });
       setIsExpenseModalOpen(false);
@@ -308,25 +322,10 @@ export default function DashboardPage() {
           </div>
           
           <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
-             <Link href="/gastos">
-                <Button variant="secondary" className="whitespace-nowrap">
-                   <Receipt className="w-4 h-4 mr-2" />
-                   Gastos
-                </Button>
-             </Link>
-             <Button
-                variant="secondary"
-                className="whitespace-nowrap"
-                onClick={() => backupMutation.mutate()}
-                loading={backupMutation.isPending}
-             >
-                <Download className="w-4 h-4 mr-2" />
-                Respaldar
-             </Button>
              <Button 
                 onClick={() => setIsExpenseModalOpen(true)} 
-                variant="outline"
-                className="whitespace-nowrap border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                variant="secondary"
+                className="whitespace-nowrap border border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300 bg-transparent"
              >
                  <PlusCircle className="w-4 h-4 mr-2" />
                  Nuevo Gasto
@@ -340,6 +339,32 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Daily Breakdown Card */}
+      <Card padding="sm" className="!p-4 bg-gray-800/40 border-gray-700/50">
+          <div className="flex items-center gap-3">
+             <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
+               <Receipt className="w-5 h-5 text-purple-400" />
+             </div>
+             <div className="flex-1">
+               <p className="text-xs text-gray-400">Corte del Día ({selectedDate})</p>
+               <div className="grid grid-cols-3 gap-2 mt-1">
+                 <div className="flex flex-col">
+                   <span className="text-[10px] text-gray-500">Efectivo</span>
+                   <span className="text-emerald-400 font-medium text-sm">{formatCurrency(processedData.dailyBreakdown.cash)}</span>
+                 </div>
+                 <div className="flex flex-col">
+                   <span className="text-[10px] text-gray-500">Transfer</span>
+                   <span className="text-blue-400 font-medium text-sm">{formatCurrency(processedData.dailyBreakdown.transfer)}</span>
+                 </div>
+                 <div className="flex flex-col">
+                   <span className="text-[10px] text-gray-500">Tarjeta</span>
+                   <span className="text-purple-400 font-medium text-sm">{formatCurrency(processedData.dailyBreakdown.card)}</span>
+                 </div>
+               </div>
+             </div>
+          </div>
+        </Card>
 
       {/* Alert Section: Actives / To Pickup */}
       {processedData.activeRentals.length > 0 && (

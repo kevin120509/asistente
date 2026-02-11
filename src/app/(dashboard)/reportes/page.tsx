@@ -15,8 +15,13 @@ import {
   Calendar,
   CreditCard,
   AlertTriangle,
+  CheckCircle2,
+  Download,
 } from "lucide-react";
 import Link from "next/link";
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 function toDateInputValue(date: Date) {
   const tzOffset = date.getTimezoneOffset() * 60000;
@@ -128,6 +133,20 @@ export default function ReportsPage() {
       // Our expenses have a status implicitly via payments.
     );
 
+    // Breakdown by payment method (Sales Only)
+    const breakdown = sales.reduce(
+      (acc, t) => {
+        if (!t.payments) return acc;
+        t.payments.forEach((p: any) => {
+          if (p.method === 'Efectivo') acc.cash += (p.amount || 0);
+          else if (p.method === 'Tarjeta') acc.card += (p.amount || 0);
+          else if (p.method === 'Transferencia') acc.transfer += (p.amount || 0);
+        });
+        return acc;
+      },
+      { cash: 0, card: 0, transfer: 0 }
+    );
+
     return {
       range,
       sales, // Filtered by date
@@ -139,8 +158,98 @@ export default function ReportsPage() {
       totalExpenses,
       totalReceivable: receivables.reduce((sum, c) => sum + c.total_debt, 0),
       totalPayable: globalPayables.reduce((sum, t) => sum + t.total_amount, 0),
+      breakdown, // Add breakdown to the return object
     };
   }, [anchorDate, timeframe, transactions, clients]);
+
+import { downloadFile } from "@/lib/mobile-download";
+
+// ... inside component ...
+
+  const handleExportExcel = async () => {
+    try {
+      const wb = XLSX.utils.book_new();
+      
+      // Sales Sheet
+      const salesData = filtered.sales.map(s => ({
+        Fecha: formatDateTime(s.transaction_date),
+        Descripción: s.description || s.items?.[0]?.product?.name || 'Venta',
+        Cliente: s.client?.name || 'Casual',
+        Total: s.total_amount,
+        Pagado: getPaidAmount(s),
+        Método: s.payments?.map((p:any) => p.method).join(', ')
+      }));
+      const wsSales = XLSX.utils.json_to_sheet(salesData);
+      XLSX.utils.book_append_sheet(wb, wsSales, "Ventas");
+
+      // Expenses Sheet
+      const expensesData = filtered.expenses.map(e => ({
+        Fecha: formatDateTime(e.transaction_date),
+        Descripción: e.description || 'Gasto',
+        Total: e.total_amount,
+        Método: e.payments?.map((p:any) => p.method).join(', ')
+      }));
+      const wsExpenses = XLSX.utils.json_to_sheet(expensesData);
+      XLSX.utils.book_append_sheet(wb, wsExpenses, "Gastos");
+
+      // Generate buffer
+      const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      
+      await downloadFile(`Reporte_${timeframe}_${anchorDate}.xlsx`, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } catch (error) {
+      console.error("Error exporting Excel:", error);
+    }
+  };
+
+  const handleExportPDF = () => {
+    const doc = new jsPDF();
+    
+    // Header
+    doc.setFontSize(20);
+    doc.text(business?.name || 'Reporte Financiero', 14, 22);
+    
+    doc.setFontSize(11);
+    doc.text(`Fecha de reporte: ${formatDateTime(new Date().toISOString())}`, 14, 30);
+    doc.text(`Periodo: ${timeframe === 'day' ? 'Día' : timeframe === 'week' ? 'Semana' : 'Mes'} - ${anchorDate}`, 14, 36);
+
+    // Summary Table
+    autoTable(doc, {
+      startY: 45,
+      head: [['Concepto', 'Monto']],
+      body: [
+        ['Total Ventas', formatCurrency(filtered.totalSales)],
+        ['Total Gastos', formatCurrency(filtered.totalExpenses)],
+        ['Balance', formatCurrency(filtered.balance)],
+        ['Efectivo', formatCurrency(filtered.breakdown.cash)],
+        ['Tarjeta', formatCurrency(filtered.breakdown.card)],
+        ['Transferencia', formatCurrency(filtered.breakdown.transfer)],
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [16, 185, 129] } // Emerald color
+    });
+
+    // Sales Details
+    if (filtered.sales.length > 0) {
+       doc.text("Detalle de Ventas", 14, (doc as any).lastAutoTable.finalY + 10);
+       autoTable(doc, {
+        startY: (doc as any).lastAutoTable.finalY + 15,
+        head: [['Fecha', 'Descripción', 'Cliente', 'Método', 'Monto']],
+        body: filtered.sales.map(s => [
+            formatDateTime(s.transaction_date),
+            s.description || s.items?.[0]?.product?.name || 'Venta',
+            s.client?.name || 'Casual',
+            s.payments?.map((p:any) => p.method).join(', ') || '-',
+            formatCurrency(getPaidAmount(s))
+        ]),
+        theme: 'striped',
+        headStyles: { fillColor: [40, 40, 40] } 
+       });
+    }
+
+    const pdfBlob = doc.output('blob');
+    await downloadFile(`Reporte_${anchorDate}.pdf`, pdfBlob, 'application/pdf');
+  };
 
   if (isLoading) {
     return (
@@ -163,8 +272,28 @@ export default function ReportsPage() {
           </p>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3 bg-gray-900/50 p-2 rounded-xl border border-gray-800">
+        {/* Filters & Actions */}
+        <div className="flex flex-col sm:flex-row gap-3">
+             <div className="flex gap-2">
+                 <Button 
+                    variant="secondary" 
+                    onClick={handleExportExcel}
+                    title="Exportar Excel"
+                 >
+                    <Download className="w-4 h-4 mr-2" />
+                    Excel
+                 </Button>
+                 <Button 
+                    variant="secondary" 
+                    onClick={handleExportPDF}
+                    title="Exportar PDF"
+                 >
+                    <Download className="w-4 h-4 mr-2" />
+                    PDF
+                 </Button>
+             </div>
+
+             <div className="flex flex-col sm:flex-row gap-3 bg-gray-900/50 p-2 rounded-xl border border-gray-800">
              <Select
                 value={timeframe}
                 onChange={(e) => setTimeframe(e.target.value as any)}
@@ -225,6 +354,7 @@ export default function ReportsPage() {
              )}
         </div>
       </div>
+    </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -240,6 +370,32 @@ export default function ReportsPage() {
                 {formatCurrency(filtered.balance)}
               </p>
             </div>
+          </div>
+        </Card>
+
+        {/* Desglose de Ingresos */}
+        <Card padding="sm" className="!p-4 bg-gray-800/40 border-gray-700/50">
+          <div className="flex items-center gap-3">
+             <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
+               <CreditCard className="w-5 h-5 text-purple-400" />
+             </div>
+             <div className="flex-1">
+               <p className="text-xs text-gray-400">Desglose Ingresos</p>
+               <div className="flex flex-col gap-0.5 mt-1">
+                 <div className="flex justify-between text-xs">
+                   <span className="text-gray-500">Efectivo:</span>
+                   <span className="text-emerald-400 font-medium">{formatCurrency(filtered.breakdown.cash)}</span>
+                 </div>
+                 <div className="flex justify-between text-xs">
+                   <span className="text-gray-500">Transfer:</span>
+                   <span className="text-blue-400 font-medium">{formatCurrency(filtered.breakdown.transfer)}</span>
+                 </div>
+                 <div className="flex justify-between text-xs">
+                   <span className="text-gray-500">Tarjeta:</span>
+                   <span className="text-purple-400 font-medium">{formatCurrency(filtered.breakdown.card)}</span>
+                 </div>
+               </div>
+             </div>
           </div>
         </Card>
 
